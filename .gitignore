@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+supabase/functions/.env
+backend-config.js
+/supabase/.temp/
+/supabase/.branches/

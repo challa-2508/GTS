@@ -1,7 +1,5 @@
 const menuToggle = document.querySelector(".menu-toggle");
 const siteNav = document.querySelector(".site-nav");
-// Set this only after the client approves the official recipient.
-const gtsEnquiryEmail = "";
 
 const setMenuOpen = (isOpen) => {
   menuToggle.setAttribute("aria-expanded", String(isOpen));
@@ -149,34 +147,221 @@ document.querySelectorAll('.requirement-form input[type="file"][name="documents"
   });
 });
 
-document.querySelectorAll(".enquiry-form").forEach((form) => {
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const values = new FormData(form);
-    const files = values.getAll("documents").filter((file) => file instanceof File && file.name);
-    const fields = [...values.entries()]
-      .filter(([key, value]) => key !== "documents" && value)
-      .map(([key, value]) => `${key.replaceAll("-", " ")}: ${value}`);
-    const subject = form.id === "tender-form" ? "GTS tender enquiry" : "GTS sourcing requirement";
-    const body = [
-      "Ground to Superstructure — enquiry",
-      "",
-      ...fields,
-      "",
-      files.length ? `Documents to attach: ${files.map((file) => file.name).join(", ")}` : "No documents selected.",
-      "",
-      "Please attach the selected documents before sending."
-    ].join("\n");
-    const status = form.querySelector(".form-status");
+const pendingSubmissionKeys = new WeakMap();
+const turnstileWidgets = new WeakMap();
 
-    if (!gtsEnquiryEmail) {
-      status.textContent = "The enquiry form is awaiting GTS's approved contact details. Your information has not been sent or stored on this website. Once configured, you will be able to review and send the email yourself; attachments must be added manually.";
+function getBackendConfig() {
+  const config = window.GTS_BACKEND_CONFIG;
+  if (!config || typeof config !== "object") return null;
+
+  const supabaseUrl = typeof config.supabaseUrl === "string"
+    ? config.supabaseUrl.trim().replace(/\/+$/, "")
+    : "";
+  const publishableKey = typeof config.publishableKey === "string"
+    ? config.publishableKey.trim()
+    : "";
+  const turnstileSiteKey = typeof config.turnstileSiteKey === "string"
+    ? config.turnstileSiteKey.trim()
+    : "";
+  if (!supabaseUrl || !publishableKey || !turnstileSiteKey) return null;
+
+  try {
+    const url = new URL(supabaseUrl);
+    const localHttp = url.protocol === "http:"
+      && ["localhost", "127.0.0.1"].includes(url.hostname);
+    if ((url.protocol !== "https:" && !localHttp)
+      || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  return { supabaseUrl, publishableKey, turnstileSiteKey };
+}
+
+function optionalFormValue(values, name) {
+  const value = values.get(name);
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function getSubmissionDetails(form) {
+  const values = new FormData(form);
+  const details = {
+    company: values.get("company"),
+    project: optionalFormValue(values, "project"),
+    contactName: values.get("contact"),
+    email: values.get("email"),
+    privacyAcknowledged: form.querySelector('[name="privacy-acknowledgement"]').checked,
+  };
+
+  if (form.id === "tender-form") {
+    return {
+      ...details,
+      reference: optionalFormValue(values, "reference"),
+      telephone: optionalFormValue(values, "telephone"),
+      requirementTitle: values.get("requirement-title"),
+      requirement: values.get("requirement"),
+      category: optionalFormValue(values, "category"),
+      estimatedQuantity: Number(values.get("quantity")),
+      unit: optionalFormValue(values, "unit"),
+      deliveryLocation: values.get("location"),
+      requiredDeliveryDate: values.get("required-date"),
+      tenderClosingDate: values.get("closing-date"),
+    };
+  }
+
+  return {
+    ...details,
+    requirement: values.get("requirement"),
+    quantityScope: optionalFormValue(values, "quantity"),
+    deliveryLocation: optionalFormValue(values, "location"),
+    requiredDate: optionalFormValue(values, "required-date"),
+  };
+}
+
+function getIdempotencyKey(form, details) {
+  const fingerprint = JSON.stringify(details);
+  const previous = pendingSubmissionKeys.get(form);
+  if (previous && previous.fingerprint === fingerprint) return previous.key;
+
+  if (!window.crypto || typeof window.crypto.randomUUID !== "function") {
+    throw new Error("Secure request identifiers are unavailable.");
+  }
+  const key = window.crypto.randomUUID();
+  pendingSubmissionKeys.set(form, { fingerprint, key });
+  return key;
+}
+
+function getTurnstileToken(form, config, action) {
+  return new Promise((resolve, reject) => {
+    if (!window.turnstile) {
+      reject(new Error("Spam protection is still loading. Please try again."));
       return;
     }
 
-    const mailto = `mailto:${gtsEnquiryEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    status.textContent = "Your email draft is ready to review and send. Add the selected files to the email manually before sending.";
-    window.location.href = mailto;
+    let widget = turnstileWidgets.get(form);
+    if (!widget) {
+      const container = document.createElement("div");
+      container.setAttribute("aria-hidden", "true");
+      form.append(container);
+      widget = { id: null, resolve: null, reject: null };
+      widget.id = window.turnstile.render(container, {
+        sitekey: config.turnstileSiteKey,
+        action,
+        size: "invisible",
+        execution: "execute",
+        callback: (token) => {
+          if (widget.resolve) widget.resolve(token);
+          widget.resolve = null;
+          widget.reject = null;
+        },
+        "error-callback": () => {
+          if (widget.reject) widget.reject(new Error("Spam protection could not be verified."));
+          widget.resolve = null;
+          widget.reject = null;
+        },
+        "expired-callback": () => {
+          if (widget.reject) widget.reject(new Error("Spam protection expired. Please try again."));
+          widget.resolve = null;
+          widget.reject = null;
+        },
+      });
+      turnstileWidgets.set(form, widget);
+    }
+
+    widget.resolve = resolve;
+    widget.reject = reject;
+    try {
+      window.turnstile.execute(widget.id);
+    } catch {
+      widget.resolve = null;
+      widget.reject = null;
+      reject(new Error("Spam protection could not be started."));
+    }
+  });
+}
+
+document.querySelectorAll(".enquiry-form").forEach((form) => {
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const values = new FormData(form);
+    const status = form.querySelector(".form-status");
+    const submitButton = form.querySelector('[type="submit"]');
+    const fileInput = form.querySelector('input[type="file"][name="documents"]');
+    if (fileInput && fileInput.files.length) {
+      status.textContent = "Document uploads are not available. Remove selected files before submitting your enquiry.";
+      return;
+    }
+
+    const config = getBackendConfig();
+    if (!config) {
+      status.textContent = "The enquiry service is not configured. Your information has not been sent.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    status.textContent = "Submitting your enquiry securely…";
+    let receivedReference = null;
+    try {
+      const details = getSubmissionDetails(form);
+      const key = getIdempotencyKey(form, details);
+      const action = form.id === "tender-form" ? "tender-enquiry" : "contact-enquiry";
+      const turnstileToken = await getTurnstileToken(form, config, action);
+      const response = await fetch(
+        `${config.supabaseUrl}/functions/v1/${action}`,
+        {
+          method: "POST",
+          headers: {
+            apikey: config.publishableKey,
+            "content-type": "application/json",
+            "idempotency-key": key,
+          },
+          body: JSON.stringify({ ...details, turnstileToken }),
+          cache: "no-store",
+        },
+      );
+      let result = null;
+      try {
+        result = await response.json();
+      } catch {
+        result = null;
+      }
+
+      if (response.status === 202 && result?.ok === true && typeof result.reference === "string") {
+        receivedReference = result.reference;
+        status.textContent = `Your enquiry has been received. Reference: ${receivedReference}`;
+        return;
+      }
+
+      if (response.status === 409) {
+        pendingSubmissionKeys.delete(form);
+        status.textContent = "The details changed after a previous attempt. Please submit again to retry with a new request.";
+      } else if (response.status === 429) {
+        status.textContent = "There have been too many submissions. Please wait a little before trying again.";
+      } else if (response.status === 400 && typeof result?.error?.message === "string") {
+        status.textContent = result.error.message;
+      } else {
+        status.textContent = "We could not confirm your submission. Please try again; repeating the same request is safe.";
+      }
+    } catch (error) {
+      status.textContent = error instanceof Error
+        ? error.message
+        : "We could not confirm your submission. Please try again.";
+    } finally {
+      const widget = turnstileWidgets.get(form);
+      if (widget && window.turnstile) {
+        try {
+          window.turnstile.reset(widget.id);
+        } catch {
+          turnstileWidgets.delete(form);
+          status.textContent = receivedReference
+            ? `Your enquiry has been received. Reference: ${receivedReference}. Spam protection will restart before another submission.`
+            : "Spam protection needs to restart. Please try again.";
+        }
+      }
+      submitButton.disabled = false;
+    }
   });
 });
 

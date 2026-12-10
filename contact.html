@@ -26,6 +26,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script src="backend-config.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body class="contact-page">
@@ -67,7 +69,7 @@
             </ul>
             <p class="contact-brief-foot">Don’t have every detail yet? Share what you know.</p>
           </div>
-          <p class="contact-privacy-note"><span aria-hidden="true">✓</span> Your details are not sent or stored by this website.</p>
+          <p class="contact-privacy-note"><span aria-hidden="true">✓</span> When the enquiry service is active, details submitted here will be sent to GTS and stored to review and respond. See the Privacy Notice for details.</p>
         </div>
         <form class="enquiry-form standalone-form requirement-form" id="requirement-form">
           <div class="form-heading">
@@ -94,13 +96,14 @@
             <label>Required date <span class="optional-mark">Optional</span><input name="required-date" type="date"></label>
             <label class="file-field">Supporting documents <span class="optional-mark">Optional</span>
               <input id="requirement-documents" name="documents" type="file" multiple aria-describedby="requirement-file-help requirement-file-status">
-              <span class="file-help" id="requirement-file-help">Selected files stay on this page and are not uploaded or stored. If email enquiries are enabled, attachments must be added manually.</span>
+              <span class="file-help" id="requirement-file-help">Supporting documents cannot be uploaded in this version. Remove selected files before submitting; only the form fields are sent.</span>
               <span class="selected-files" id="requirement-file-status" aria-live="polite">No files selected</span>
             </label>
+            <label class="privacy-confirmation"><input name="privacy-acknowledgement" type="checkbox" required><span>I acknowledge that my enquiry details will be used to review and respond, as described in the <a href="tenders.html#privacy-notice">Privacy Notice</a>.</span></label>
           </div>
-          <button class="button button-gold form-submit" type="submit">Prepare enquiry email <span aria-hidden="true">↗</span></button>
+          <button class="button button-gold form-submit" type="submit">Submit enquiry <span aria-hidden="true">↗</span></button>
           <p class="form-status" aria-live="polite"></p>
-          <p class="contact-form-notice"><strong>Email enquiry setup is pending.</strong> This form cannot prepare or send an email yet. Your entries stay in this page and are not sent or stored. We’ll make this available once GTS confirms its recipient details.</p>
+          <p class="contact-form-notice"><strong>Privacy information.</strong> When the enquiry service is active, details submitted here are sent to GTS and stored to review and respond. Selected files are not uploaded. The proposed retention period is 365 days from submission and requires GTS approval before the service goes live.</p>
         </form>
       </div>
     </section>

@@ -1,0 +1,15 @@
+project_id = "gts-backend"
+
+[api]
+port = 54331
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+
+[functions.contact-enquiry]
+verify_jwt = false
+
+[functions.tender-enquiry]
+verify_jwt = false
+
+[functions.dispatch-enquiry-notifications]
+verify_jwt = false

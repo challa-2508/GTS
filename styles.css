@@ -2645,6 +2645,8 @@ html.motion-enabled .motion-reveal.is-visible {
 .contact-field-group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .contact-page .form-row { gap: 14px; }
 .contact-page .enquiry-form label { margin-bottom: 15px; color: #e0ddd4; font-size: 11px; }
+.contact-page .enquiry-form .privacy-confirmation { color: #e0ddd4 !important; }
+.contact-page .enquiry-form .privacy-confirmation input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; flex: none; margin: 2px 0 0; padding: 0; accent-color: #c9a44c; }
 .contact-page .enquiry-form input:not([type="file"]),
 .contact-page .enquiry-form textarea {
   min-height: 46px;

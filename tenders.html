@@ -26,6 +26,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script src="backend-config.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body class="tenders-page">
@@ -60,7 +62,7 @@
           <article class="tender-document"><span>10</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24h24M7 20h5v4H7zM14 15h5v9h-5zM21 9h5v15h-5zM7 5h18"/></svg><div><h3>Delivery Programmes</h3><p>Required phasing and key dates</p></div></article>
           <article class="tender-document"><span>11</span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h12l7 7v19H7zM19 3v8h7M11 17h11M11 21h11M11 25h7"/><circle cx="23" cy="24" r="4"/><path d="M23 22v4M21 24h4"/></svg><div><h3>Supporting Documents</h3><p>Other information relevant to the enquiry</p></div></article>
         </div>
-        <aside class="tender-important"><span>IMPORTANT</span><p>Use an approved submission method for tender documentation. Do not enter confidential or commercially sensitive information in this website form; it does not transmit or store submissions.</p></aside>
+        <aside class="tender-important"><span>IMPORTANT</span><p>Submit enquiry details only. Do not enter confidential or commercially sensitive information. When active, this form sends details to GTS and stores them to review and respond; selected files are not uploaded.</p></aside>
       </div>
     </section>
     <section class="tender-form-section" aria-labelledby="invitation-title">
@@ -88,17 +90,17 @@
             <div class="form-row"><label>Required Delivery Date *<input name="required-date" type="date" required></label><label>Tender Closing Date *<input name="closing-date" type="date" required></label></div>
           </fieldset>
           <fieldset class="tender-form-step" id="tender-step-documents"><legend><span>03</span> Supporting Documents</legend>
-            <div class="upload-heading"><h4>Supporting Tender Documentation</h4><p>Attach relevant documents to help GTS understand the requirement. Selecting files here does not upload or store them.</p></div>
+            <div class="upload-heading"><h4>Supporting Tender Documentation</h4><p>Document uploads are not available in this version. Remove selected files before submitting; only the enquiry details are sent.</p></div>
             <ul class="document-checklist"><li>RFI / RFQ / RFP / ITT</li><li>Bills of Quantities</li><li>Product Specifications</li><li>Drawings</li><li>Product Schedules</li><li>Quantity Schedules</li><li>Delivery Programmes</li><li>Other Supporting Documents</li></ul>
-            <label class="tender-file-field"><span class="upload-symbol" aria-hidden="true">+</span><strong>Choose tender documents</strong><span>PDF, Word, Excel, CSV, DWG, DXF, JPG or PNG &bull; Maximum 20 MB per file</span><input name="documents" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.dwg,.dxf,.jpg,.jpeg,.png"><span class="selected-files" aria-live="polite">No files selected</span></label>
+            <label class="tender-file-field"><span class="upload-symbol" aria-hidden="true">+</span><strong>Supporting document upload unavailable</strong><span>Files are not uploaded or stored; remove them before submitting.</span><input name="documents" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.dwg,.dxf,.jpg,.jpeg,.png"><span class="selected-files" aria-live="polite">No files selected</span></label>
           </fieldset>
           <fieldset class="tender-form-step tender-confirmation" id="tender-step-confirmation"><legend><span>04</span> Confirmation &amp; Submission</legend>
-            <label class="privacy-confirmation"><input name="privacy-acknowledgement" type="checkbox" required><span>I understand that this enquiry is not submitted or stored by this website. <a href="#privacy-notice">View privacy notice</a>.</span></label>
-            <button class="button button-gold form-submit" type="submit">Prepare tender enquiry <span aria-hidden="true">→</span></button>
+            <label class="privacy-confirmation"><input name="privacy-acknowledgement" type="checkbox" required><span>I acknowledge that my enquiry details will be used to review and respond, as described in the <a href="#privacy-notice">Privacy Notice</a>.</span></label>
+            <button class="button button-gold form-submit" type="submit">Submit tender enquiry <span aria-hidden="true">→</span></button>
             <p class="form-status" aria-live="polite"></p>
             <p class="submission-note">Submitting an enquiry does not guarantee that GTS will submit a tender or accept an opportunity. Each requirement is subject to review.</p>
           </fieldset>
-          <p class="tender-data-disclosure">The enquiry recipient and secure document handling are not configured. This form does not send, upload or store your information. Do not include confidential documents until an approved submission method is provided.</p>
+          <p class="tender-data-disclosure">When the enquiry service is active, enquiry details are sent to GTS and stored to review and respond. Selected documents are not uploaded. The proposed retention period is 365 days from submission and requires GTS approval before the service goes live.</p>
         </form>
       </div>
     </section>
@@ -123,7 +125,7 @@
     <section class="tender-position">
       <div class="section-shell tender-position-inner"><p class="tender-eyebrow"><span></span>AN INDEPENDENT APPROACH</p><h2>Commercial sourcing,<br><em>coordinated with clarity.</em></h2><p>GTS is an independent British procurement and sourcing business, providing a commercially focused extension to a client’s procurement capability. Depending on the requirement, GTS can coordinate potential supply routes through manufacturers, distributors, merchants and specialist third parties. Any response depends on the project scope, availability, commercial terms and required programme.</p><a class="tender-action tender-action-primary" href="contact.html#requirement-form">Discuss an Opportunity <span aria-hidden="true">→</span></a></div>
     </section>
-    <details class="tender-privacy section-shell" id="privacy-notice"><summary>Privacy notice</summary><p>Enquiry information and supporting documents should only be used to assess and respond to the relevant procurement opportunity. This website does not transmit or store form submissions. Secure handling, retention and submission arrangements must be confirmed before a live submission service is connected.</p></details>
+    <details class="tender-privacy section-shell" id="privacy-notice"><summary>Privacy notice</summary><p>When the enquiry service is active, details submitted through the Contact or Tender form are sent to GTS and stored to assess and respond. Selected supporting files are not uploaded or stored. The proposed retention period is 365 days from submission, subject to GTS approval before the service goes live. Do not include confidential or commercially sensitive information in these forms.</p></details>
   </main>
   <footer class="gts-footer">
     <div class="section-shell gts-footer-grid">
