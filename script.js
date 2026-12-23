@@ -339,7 +339,8 @@ document.querySelectorAll(".enquiry-form").forEach((form) => {
         status.textContent = "The details changed after a previous attempt. Please submit again to retry with a new request.";
       } else if (response.status === 429) {
         status.textContent = "There have been too many submissions. Please wait a little before trying again.";
-      } else if (response.status === 400 && typeof result?.error?.message === "string") {
+      } else if ([400, 403, 503].includes(response.status)
+        && typeof result?.error?.message === "string") {
         status.textContent = result.error.message;
       } else {
         status.textContent = "We could not confirm your submission. Please try again; repeating the same request is safe.";

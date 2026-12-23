@@ -108,6 +108,34 @@ select is(
   'duplicate and rejected requests do not consume rate-limit allowance'
 );
 
+update private.email_notification_outbox as o
+  set next_attempt_at = clock_timestamp() + interval '1 day'
+  where o.status = 'pending'
+    and not exists (
+      select 1
+      from public.contact_enquiries as e
+      where e.id = o.contact_enquiry_id
+        and e.idempotency_key in (
+          '11111111-1111-4111-8111-111111111111'::uuid,
+          '22222222-2222-4222-8222-222222222222'::uuid,
+          '33333333-3333-4333-8333-333333333333'::uuid
+        )
+    );
+
+update private.email_notification_outbox as o
+  set lease_expires_at = clock_timestamp() + interval '1 day'
+  where o.status = 'processing'
+    and not exists (
+      select 1
+      from public.contact_enquiries as e
+      where e.id = o.contact_enquiry_id
+        and e.idempotency_key in (
+          '11111111-1111-4111-8111-111111111111'::uuid,
+          '22222222-2222-4222-8222-222222222222'::uuid,
+          '33333333-3333-4333-8333-333333333333'::uuid
+        )
+    );
+
 select is(
   (select count(*)::integer from public.claim_email_notifications(10)),
   3,
@@ -117,6 +145,15 @@ select is(
 create temporary table previous_notification_lease as
 select id, lease_token, attempt_count, resend_idempotency_key
   from private.email_notification_outbox
+  where contact_enquiry_id in (
+    select e.id
+    from public.contact_enquiries as e
+    where e.idempotency_key in (
+      '11111111-1111-4111-8111-111111111111'::uuid,
+      '22222222-2222-4222-8222-222222222222'::uuid,
+      '33333333-3333-4333-8333-333333333333'::uuid
+    )
+  )
   order by created_at, id
   limit 1;
 
@@ -160,6 +197,24 @@ select e.id as enquiry_id, o.id as outbox_id
 update public.contact_enquiries
   set created_at = clock_timestamp() - interval '366 days'
   where id = (select enquiry_id from retention_target);
+
+update public.enquiry_activity_events as a
+  set created_at = clock_timestamp() - make_interval(days => (
+    select p.retention_days + 1
+    from private.platform_retention_policies as p
+    where p.data_class = 'activity_events'
+  ))
+  where a.work_item_id in (
+    select w.id
+    from public.enquiry_work_items as w
+    join retention_target as r on r.enquiry_id = w.contact_enquiry_id
+  );
+
+update private.email_notification_outbox
+  set status = 'failed',
+      lease_token = null,
+      lease_expires_at = null
+  where id = (select outbox_id from retention_target);
 
 update private.rate_limit_windows
   set expires_at = clock_timestamp() - interval '1 minute'

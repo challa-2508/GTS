@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#10100f">
+  <title>Staff dashboard | Ground to Superstructure</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="staff-auth.css">
+  <link rel="stylesheet" href="staff-dashboard.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"
+    integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"
+    crossorigin="anonymous"></script>
+  <script defer src="backend-config.js"></script>
+  <script type="module" src="staff-dashboard.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <div class="dashboard-shell">
+    <header class="dashboard-header">
+      <a class="dashboard-brand" href="index.html" aria-label="Ground to Superstructure home">
+        <img src="images/gts-logo.png" alt="Ground to Superstructure" width="135" height="56">
+      </a>
+      <div class="dashboard-account">
+        <div>
+          <p class="dashboard-eyebrow">GTS STAFF WORKSPACE</p>
+          <p class="dashboard-account-name" id="account-name">Checking access…</p>
+          <p class="dashboard-account-role" id="account-role"></p>
+        </div>
+        <button class="auth-button auth-button-secondary" id="sign-out" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="dashboard-main" id="main">
+      <div class="dashboard-heading">
+        <div>
+          <p class="dashboard-eyebrow">ENQUIRY MANAGEMENT</p>
+          <h1>Staff dashboard</h1>
+          <p class="dashboard-intro" id="dashboard-intro">Enquiries are restricted to your authorized access.</p>
+        </div>
+        <button class="auth-button auth-button-secondary" id="refresh-button" type="button">Refresh</button>
+      </div>
+
+      <p class="dashboard-status" id="dashboard-status" role="status" aria-live="polite"></p>
+
+      <div class="dashboard-layout">
+        <section class="dashboard-list-panel" aria-labelledby="enquiries-heading">
+          <div class="dashboard-panel-heading">
+            <h2 id="enquiries-heading">Enquiries</h2>
+            <p id="result-count">Loading…</p>
+          </div>
+          <label class="dashboard-field">
+            <span>Search this page</span>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Company, project or contact">
+          </label>
+          <label class="dashboard-field">
+            <span>Filter by status</span>
+            <select id="status-filter">
+              <option value="">All statuses</option>
+              <option value="new">New</option>
+              <option value="under_review">Under Review</option>
+              <option value="in_progress">In Progress</option>
+              <option value="awaiting_information">Awaiting Information</option>
+              <option value="quoted">Quoted</option>
+              <option value="won">Won</option>
+              <option value="lost">Lost</option>
+              <option value="qualification">Qualification</option>
+              <option value="bid_decision">Bid Decision</option>
+              <option value="preparing">Preparing</option>
+              <option value="submitted">Submitted</option>
+              <option value="awaiting_clarification">Awaiting Clarification</option>
+              <option value="awarded">Awarded</option>
+              <option value="not_awarded">Not Awarded</option>
+              <option value="withdrawn">Withdrawn</option>
+              <option value="closed">Closed</option>
+            </select>
+          </label>
+          <ul class="enquiry-list" id="enquiry-list" aria-label="Enquiry results"></ul>
+          <div class="dashboard-pagination">
+            <button class="auth-button auth-button-secondary" id="previous-page" type="button" disabled>Newer</button>
+            <span id="page-label">Page 1</span>
+            <button class="auth-button auth-button-secondary" id="next-page" type="button" disabled>Older</button>
+          </div>
+          <p class="dashboard-footnote">The list shows 50 enquiries per page, ordered by recent activity.</p>
+        </section>
+
+        <section class="dashboard-detail-panel" aria-labelledby="detail-heading">
+          <div class="dashboard-empty" id="empty-detail">
+            <h2 id="detail-heading">Select an enquiry</h2>
+            <p>Choose an item from the list to view its details and available actions.</p>
+          </div>
+          <article id="active-detail" hidden>
+            <div class="dashboard-panel-heading detail-heading">
+              <div>
+                <p class="dashboard-eyebrow" id="detail-type"></p>
+                <h2 id="detail-title">Enquiry</h2>
+              </div>
+              <span class="status-badge" id="detail-status"></span>
+            </div>
+            <p class="detail-meta" id="detail-meta"></p>
+            <dl class="enquiry-fields" id="enquiry-fields"></dl>
+
+            <section class="detail-section" id="admin-controls" hidden aria-labelledby="admin-controls-heading">
+              <h3 id="admin-controls-heading">Admin controls</h3>
+              <form class="dashboard-form" id="assignment-form">
+                <label class="dashboard-field" for="assignment-user">
+                  <span>Assign to active Staff account</span>
+                  <select id="assignment-user" required></select>
+                </label>
+                <p class="dashboard-footnote">Choose an approved active Staff account from the directory.</p>
+                <button class="auth-button auth-button-primary" type="submit">Save assignment</button>
+              </form>
+              <form class="dashboard-form" id="priority-form">
+                <label class="dashboard-field" for="priority-value">
+                  <span>Priority</span>
+                  <select id="priority-value" required>
+                    <option value="1">Priority 1</option>
+                    <option value="2">Priority 2</option>
+                    <option value="3">Priority 3</option>
+                    <option value="4">Priority 4</option>
+                  </select>
+                </label>
+                <button class="auth-button auth-button-secondary" type="submit">Save priority</button>
+              </form>
+            </section>
+
+            <section class="detail-section" aria-labelledby="status-heading">
+              <h3 id="status-heading">Update status</h3>
+              <form class="dashboard-form" id="status-form">
+                <label class="dashboard-field" for="status-target">
+                  <span>Next status</span>
+                  <select id="status-target" required></select>
+                </label>
+                <label class="dashboard-field" for="status-reason">
+                  <span>Reason <span id="reason-required-label">(required when reopening)</span></span>
+                  <textarea id="status-reason" rows="2" maxlength="1000" placeholder="Explain the change"></textarea>
+                </label>
+                <button class="auth-button auth-button-primary" id="status-submit" type="submit">Change status</button>
+              </form>
+            </section>
+
+            <section class="detail-section" aria-labelledby="note-heading">
+              <h3 id="note-heading">Internal notes</h3>
+              <form class="dashboard-form" id="note-form">
+                <label class="dashboard-field" for="note-body">
+                  <span>Add a note</span>
+                  <textarea id="note-body" rows="3" maxlength="10000" required></textarea>
+                </label>
+                <button class="auth-button auth-button-secondary" type="submit">Add note</button>
+              </form>
+              <ol class="timeline-list" id="note-list"></ol>
+            </section>
+
+            <section class="detail-section" aria-labelledby="follow-up-heading">
+              <h3 id="follow-up-heading">Follow-ups</h3>
+              <form class="dashboard-form" id="follow-up-form">
+                <label class="dashboard-field" for="follow-up-title">
+                  <span>Task</span>
+                  <input id="follow-up-title" type="text" maxlength="200" required>
+                </label>
+                <label class="dashboard-field" for="follow-up-description">
+                  <span>Details <span class="field-optional">(optional)</span></span>
+                  <textarea id="follow-up-description" rows="2" maxlength="2000"></textarea>
+                </label>
+                <label class="dashboard-field" for="follow-up-due">
+                  <span>Due date and time</span>
+                  <input id="follow-up-due" type="datetime-local" required>
+                </label>
+                <button class="auth-button auth-button-secondary" type="submit">Create follow-up</button>
+              </form>
+              <ol class="timeline-list" id="follow-up-list"></ol>
+            </section>
+
+            <section class="detail-section" aria-labelledby="activity-heading">
+              <h3 id="activity-heading">Activity</h3>
+              <ol class="timeline-list" id="activity-list"></ol>
+            </section>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -63,6 +63,11 @@ test("requires privacy acknowledgement and an email address", () => {
 
 test("accepts only current tender categories and units", () => {
   assert.equal(validateTenderPayload(tenderInput).unit, "Pieces");
+  assert.equal(
+    validateTenderPayload({ ...tenderInput, estimatedQuantity: 2_147_483_647 })
+      .estimatedQuantity,
+    2_147_483_647,
+  );
   assert.throws(
     () => validateTenderPayload({ ...tenderInput, category: "Other" }),
     { code: "VALIDATION_FAILED" },
@@ -80,6 +85,10 @@ test("rejects invalid dates, dates in the past, and non-positive quantities", ()
   );
   assert.throws(
     () => validateTenderPayload({ ...tenderInput, estimatedQuantity: 0 }),
+    { code: "VALIDATION_FAILED" },
+  );
+  assert.throws(
+    () => validateTenderPayload({ ...tenderInput, estimatedQuantity: 2_147_483_648 }),
     { code: "VALIDATION_FAILED" },
   );
   assert.throws(

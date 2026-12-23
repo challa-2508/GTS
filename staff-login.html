@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#10100f">
+  <title>Staff sign in | Ground to Superstructure</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="staff-auth.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"
+    integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"
+    crossorigin="anonymous"></script>
+  <script defer src="backend-config.js"></script>
+  <script defer src="staff-auth.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to sign in</a>
+  <main class="staff-auth-shell" id="main">
+    <a class="staff-auth-brand" href="index.html" aria-label="Ground to Superstructure home">
+      <img src="images/gts-logo.png" alt="Ground to Superstructure" width="135" height="56">
+    </a>
+
+    <section class="staff-auth-card" aria-labelledby="page-title">
+      <p class="auth-eyebrow">GTS STAFF ACCESS</p>
+      <h1 id="page-title">Secure sign in</h1>
+      <p class="auth-intro">This area is for authorized GTS Admin and Staff accounts.</p>
+      <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>
+
+      <section data-auth-panel id="login-panel">
+        <form class="auth-form" id="login-form">
+          <label for="login-email">Email address</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required>
+
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+
+          <button class="auth-button auth-button-primary" type="submit">Sign in</button>
+        </form>
+        <button class="auth-text-button" id="show-recovery" type="button">Forgot your password?</button>
+      </section>
+
+      <section data-auth-panel id="recovery-panel" hidden>
+        <h2>Reset your password</h2>
+        <p>Enter your account email. If it belongs to a GTS staff account, we will send recovery instructions.</p>
+        <form class="auth-form" id="recovery-form">
+          <label for="recovery-email">Email address</label>
+          <input id="recovery-email" name="email" type="email" autocomplete="email" required>
+          <button class="auth-button auth-button-primary" type="submit">Send recovery email</button>
+        </form>
+        <button class="auth-text-button" id="back-to-login" type="button">Back to sign in</button>
+      </section>
+
+      <section data-auth-panel id="password-panel" hidden>
+        <h2>Choose a new password</h2>
+        <form class="auth-form" id="password-form">
+          <label for="new-password">New password</label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+          <label for="confirm-password">Confirm new password</label>
+          <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required>
+          <button class="auth-button auth-button-primary" type="submit">Update password</button>
+        </form>
+      </section>
+
+      <section data-auth-panel id="mfa-enroll-panel" hidden>
+        <h2>Set up an authenticator app</h2>
+        <p>Scan this code with an authenticator app, or enter the setup key manually.</p>
+        <img class="auth-qr" id="totp-qr" alt="Authenticator setup QR code" hidden>
+        <p class="auth-secret-label">Setup key</p>
+        <code class="auth-secret" id="totp-secret"></code>
+        <form class="auth-form" id="enroll-form">
+          <label for="enroll-code">Six-digit authenticator code</label>
+          <input id="enroll-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+            pattern="[0-9]{6}" maxlength="6" required>
+          <button class="auth-button auth-button-primary" type="submit">Verify and finish setup</button>
+        </form>
+        <button class="auth-text-button" id="cancel-enrollment" type="button">Cancel and sign out</button>
+      </section>
+
+      <section data-auth-panel id="mfa-challenge-panel" hidden>
+        <h2>Verify your identity</h2>
+        <p>Enter the current six-digit code from your authenticator app.</p>
+        <form class="auth-form" id="challenge-form">
+          <label for="challenge-code">Authenticator code</label>
+          <input id="challenge-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+            pattern="[0-9]{6}" maxlength="6" required>
+          <button class="auth-button auth-button-primary" type="submit">Verify code</button>
+        </form>
+        <button class="auth-text-button" id="cancel-challenge" type="button">Cancel and sign out</button>
+      </section>
+
+      <section data-auth-panel id="signed-in-panel" hidden>
+        <h2>Sign-in verified</h2>
+        <p class="auth-account" id="account-email"></p>
+        <p class="auth-account" id="account-role"></p>
+        <p>Open the secure workspace to review assigned enquiries and follow-ups.</p>
+        <a class="auth-button auth-button-primary" href="staff-dashboard.html">Open staff dashboard</a>
+        <button class="auth-button auth-button-secondary" id="sign-out" type="button">Sign out</button>
+      </section>
+    </section>
+
+    <a class="auth-home-link" href="index.html">Return to the GTS website</a>
+  </main>
+</body>
+</html>

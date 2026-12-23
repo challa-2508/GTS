@@ -212,9 +212,14 @@ export function validateTenderPayload(input: unknown, now = new Date()): TenderP
   }
 
   const quantity = input.estimatedQuantity;
-  if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) {
+  if (
+    typeof quantity !== "number"
+    || !Number.isInteger(quantity)
+    || quantity < 1
+    || quantity > 2_147_483_647
+  ) {
     throw new HttpError(400, "VALIDATION_FAILED", "Please check the submitted fields.", {
-      estimatedQuantity: "Enter a positive whole number.",
+      estimatedQuantity: "Enter a whole number between 1 and 2,147,483,647.",
     });
   }
   const category = text(input.category, "category", false, 100);

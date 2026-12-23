@@ -17,11 +17,70 @@ import { PRIVACY_NOTICE_VERSION, validateContactPayload, validateTenderPayload }
 
 type Workflow = "contact" | "tender";
 
+type SubmissionOperation =
+  | "origin_config"
+  | "request_validation"
+  | "environment_config"
+  | "turnstile"
+  | "keyring_load"
+  | "fingerprint_generation"
+  | "rate_hash_generation"
+  | "database_rpc"
+  | "response_mapping";
+
+type DiagnosticErrorCategory =
+  | "http_error"
+  | "abort_error"
+  | "type_error"
+  | "range_error"
+  | "syntax_error"
+  | "ordinary_error"
+  | "non_error";
+
+export function logSubmissionFailure(
+  workflow: Workflow,
+  operation: SubmissionOperation,
+  error: unknown,
+): void {
+  const errorType = error instanceof HttpError
+    ? "HttpError"
+    : error instanceof Error
+    ? "Error"
+    : "non-Error";
+  let category: DiagnosticErrorCategory;
+  if (error instanceof HttpError) {
+    category = "http_error";
+  } else if (error instanceof Error) {
+    switch (error.name) {
+      case "AbortError":
+        category = "abort_error";
+        break;
+      case "TypeError":
+        category = "type_error";
+        break;
+      case "RangeError":
+        category = "range_error";
+        break;
+      case "SyntaxError":
+        category = "syntax_error";
+        break;
+      default:
+        category = "ordinary_error";
+    }
+  } else {
+    category = "non_error";
+  }
+
+  console.error({ workflow, operation, category, errorType });
+}
+
 export function createSubmissionHandler(workflow: Workflow) {
   return async (request: Request): Promise<Response> => {
     let origin = "";
+    let operation: SubmissionOperation = "origin_config";
     try {
       const origins = allowedOrigins();
+      operation = "request_validation";
       origin = validateRequestOrigin(request, origins);
 
       if (request.method === "OPTIONS") {
@@ -46,6 +105,7 @@ export function createSubmissionHandler(workflow: Workflow) {
       const payload = workflow === "contact"
         ? validateContactPayload(body)
         : validateTenderPayload(body);
+      operation = "environment_config";
       const expectedHostname = requiredEnv("TURNSTILE_EXPECTED_HOSTNAME");
       const turnstileSecret = requiredEnv("TURNSTILE_SECRET_KEY");
       const privacyNoticeVersion = requiredEnv("PRIVACY_NOTICE_VERSION");
@@ -63,6 +123,7 @@ export function createSubmissionHandler(workflow: Workflow) {
         throw new Error("TURNSTILE_TEST_MODE is only valid with Cloudflare test keys and local URLs");
       }
 
+      operation = "turnstile";
       await verifyTurnstile(
         payload.turnstileToken,
         turnstileSecret,
@@ -71,17 +132,21 @@ export function createSubmissionHandler(workflow: Workflow) {
         turnstileTestMode,
       );
 
+      operation = "keyring_load";
       const fingerprintKeyring = loadKeyring("IDEMPOTENCY");
       const rateKeyring = loadKeyring("RATE_LIMIT");
+      operation = "fingerprint_generation";
       const fingerprints = await fingerprintCandidates(
         fingerprintKeyring,
         workflow,
         payload,
         privacyNoticeVersion,
       );
+      operation = "rate_hash_generation";
       const rateHashes = await rateHashCandidates(rateKeyring, workflow, payload.email);
       const { turnstileToken: _turnstileToken, ...databasePayload } = payload;
 
+      operation = "database_rpc";
       const result = await submitEnquiryRpc(workflow, {
         p_idempotency_key: key,
         p_fingerprints: fingerprints,
@@ -93,6 +158,7 @@ export function createSubmissionHandler(workflow: Workflow) {
         p_privacy_notice_version: privacyNoticeVersion,
       });
 
+      operation = "response_mapping";
       if (result.outcome === "conflict") {
         throw new HttpError(
           409,
@@ -125,6 +191,7 @@ export function createSubmissionHandler(workflow: Workflow) {
         message: "Your enquiry has been received.",
       }, origin);
     } catch (error) {
+      logSubmissionFailure(workflow, operation, error);
       if (error instanceof HttpError && error.status === 429 && origin) {
         return jsonResponse(429, {
           ok: false,
@@ -135,7 +202,6 @@ export function createSubmissionHandler(workflow: Workflow) {
         }, origin, { "retry-after": "60" });
       }
       if (origin) return errorResponse(error, origin);
-      console.error("Enquiry request could not be served", { workflow });
       return new Response(null, {
         status: 403,
         headers: { "cache-control": "no-store" },

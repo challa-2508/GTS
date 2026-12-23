@@ -21,13 +21,13 @@ select ok(
 
 select ok(not has_table_privilege('anon', 'public.contact_enquiries', 'select'), 'anon cannot read contact enquiries');
 select ok(not has_table_privilege('anon', 'public.contact_enquiries', 'insert'), 'anon cannot insert contact enquiries');
-select ok(not has_table_privilege('authenticated', 'public.contact_enquiries', 'select'), 'authenticated cannot read contact enquiries');
+select ok(has_table_privilege('authenticated', 'public.contact_enquiries', 'select'), 'authenticated reads contact enquiries only through RLS');
 select ok(not has_table_privilege('authenticated', 'public.contact_enquiries', 'insert'), 'authenticated cannot insert contact enquiries');
 select ok(not has_table_privilege('service_role', 'public.contact_enquiries', 'select'), 'service_role cannot directly read contact enquiries');
 select ok(not has_table_privilege('service_role', 'public.contact_enquiries', 'insert'), 'service_role cannot directly insert contact enquiries');
 select ok(not has_table_privilege('anon', 'public.tender_enquiries', 'select'), 'anon cannot read tender enquiries');
 select ok(not has_table_privilege('anon', 'public.tender_enquiries', 'insert'), 'anon cannot insert tender enquiries');
-select ok(not has_table_privilege('authenticated', 'public.tender_enquiries', 'select'), 'authenticated cannot read tender enquiries');
+select ok(has_table_privilege('authenticated', 'public.tender_enquiries', 'select'), 'authenticated reads tender enquiries only through RLS');
 select ok(not has_table_privilege('authenticated', 'public.tender_enquiries', 'insert'), 'authenticated cannot insert tender enquiries');
 select ok(not has_table_privilege('service_role', 'public.tender_enquiries', 'select'), 'service_role cannot directly read tender enquiries');
 select ok(not has_table_privilege('service_role', 'public.tender_enquiries', 'insert'), 'service_role cannot directly insert tender enquiries');

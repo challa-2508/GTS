@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Completing secure sign-in | GTS</title>
+</head>
+<body>
+  <p>Completing your secure sign-in…</p>
+  <p>If you are not redirected, <a id="continue-link" href="staff-login.html">continue to staff sign in</a>.</p>
+  <script>
+    const loginUrl = new URL("staff-login.html", window.location.href);
+    loginUrl.search = window.location.search;
+    loginUrl.hash = window.location.hash;
+    document.getElementById("continue-link").href = loginUrl.href;
+    window.location.replace(loginUrl.href);
+  </script>
+</body>
+</html>

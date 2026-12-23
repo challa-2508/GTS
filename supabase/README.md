@@ -3,8 +3,201 @@
 This backend supports the existing static Contact and Tender forms through
 Supabase Edge Functions and PostgreSQL. Resend sends GTS notifications through
 an outbox worker. Cloudflare Turnstile and database rate limits protect both
-submission endpoints. No enquiry-reading endpoint, document upload or admin
-dashboard is included.
+submission endpoints. A local staff-workflow migration adds role-aware enquiry
+access and internal workflow tables. Standalone staff sign-in and dashboard
+pages support authorized enquiry work for existing accounts. Uploads are not
+enabled.
+
+## Staff workflow
+
+`migrations/20261216174500_add_staff_workflow_foundation.sql` is an additive
+local migration. It adds staff profiles, work items, notes, follow-ups,
+activity events, document metadata, Admin audit events and email delivery
+events while preserving the existing public submission RPCs and notification
+outbox. Admin operations require an `aal2` Auth session; Staff access is limited
+to assigned enquiries. The migration also backfills one work item per existing
+enquiry and creates one for each newly accepted enquiry.
+
+The migration has been applied to the local Supabase stack and passed the
+database test suite. It has not been applied to the hosted project and is not
+production-ready. The dashboard reads data under RLS and uses the migration's
+MFA- and role-checked RPCs for workflow changes. Admin assignment choices use
+the active Staff account's Supabase user ID; staff account provisioning remains
+a trusted operator task.
+
+The migration does not create staff Auth accounts, a Storage bucket, upload
+endpoints, malware scanning or reminder dispatch. The
+`gts-private` Storage policy allows reads only for clean, authorized documents;
+it deliberately adds no upload, update or delete policy. Any future bucket
+must be private, and signed URLs must be issued only after authorization.
+Before uploads can be enabled, implement and validate the scanner and
+server-side Storage workflow.
+The metadata constraints currently allow PDF, Word, Excel, JPEG and PNG files
+up to 20 MiB. Document retention is assigned from the configured policy when
+metadata is created; note, task, activity and email-delivery retention defaults
+are 365 days, and metadata-only Admin audit history defaults to 2,555 days.
+Source-enquiry cleanup waits until its separately retained notes, tasks,
+activity, documents and delivery events have expired; it also leaves pending
+or processing notification outbox rows intact. Once related retention periods
+have elapsed, source deletion cascades to its work item and remaining linked
+records.
+
+## Staff sign-in
+
+`staff-login.html` provides email/password sign-in, password recovery, and TOTP
+enrollment and verification for existing active staff profiles.
+`staff-dashboard.html` provides authorized enquiry review, workflow status
+changes, internal notes, follow-ups, activity history, and Admin assignment
+and priority controls. Public signup, account invitations and staff-profile
+management UI are not included. Accounts must be created through a trusted
+operator process. The pages use only the public Supabase publishable key from
+`backend-config.js`; never put a service-role key in browser code. Database row
+level security and the `aal2` checks remain the authorization boundary; hiding
+a page in the browser is not access control.
+
+Password recovery returns through `auth-callback.html`. The local Supabase
+configuration allowlists its local callback URL. Before enabling recovery on
+the hosted project, add
+`https://challa-2508.github.io/GTS/auth-callback.html` to the hosted Auth
+redirect allowlist and configure a trusted email delivery provider. Production
+Auth settings have not been changed.
+
+## Local-only first Admin bootstrap
+
+The private function
+`private.bootstrap_initial_gts_admin(uuid)` is a local database operator
+operation, not an Auth signup flow or a browser-callable RPC. It accepts an
+existing Auth user ID, refuses if any Admin profile already exists (including
+an inactive one), and writes the Admin profile and its audit event atomically.
+It serializes attempts with a transaction-level advisory lock. It does not
+create an Auth user or create or change a password.
+The initial bootstrap audit event has `actor_user_id = NULL` by design because
+it is created through a trusted database operator process, not by an
+authenticated application user. The database event records the bootstrap
+action and source, but it does not independently identify the human operator.
+Human-operator accountability must come from separate controlled operator
+processes or logs.
+
+Create the intended Auth account separately through a trusted Auth
+administrator process. Verify the intended person's control of the GTS
+mailbox out of band before proceeding. Local email confirmations are disabled
+for development, so a locally auto-confirmed email is not proof of identity.
+Do not enable public signup for this operation.
+
+For local development only, use a trusted local database operator session
+that can assume `gts_rpc_owner`. After reviewing the target Auth user ID, run
+the operation in one transaction:
+
+```sql
+begin;
+set local role gts_rpc_owner;
+select private.bootstrap_initial_gts_admin('AUTH-USER-UUID'::uuid);
+commit;
+```
+
+Replace the placeholder with the existing Auth user's UUID. If the operation
+raises an error, roll back the transaction; do not retry by changing roles or
+granting client privileges. This relies on the existing local `postgres` to
+`gts_rpc_owner` membership; if `SET LOCAL ROLE` is denied, stop and inspect the
+local role setup rather than adding memberships. A successful call
+permanently closes the normal bootstrap path while its Admin profile remains,
+even if that profile is later disabled. Subsequent profile changes must use
+the existing Admin MFA-protected management operation.
+
+The bootstrap database test requires an isolated, unbootstrapped test database:
+it verifies first-use behavior and must not be run against a database that
+already contains an Admin profile or real local user data. The workflow test
+also checks that its fixed synthetic Auth fixture IDs and emails are unused
+before inserting them.
+
+The SQL tests use `BEGIN`/`ROLLBACK`, so their generated Auth, profile, audit,
+trigger and workflow fixtures do not persist. The bootstrap test intentionally
+fails before fixture creation if any Admin profile already exists; run it only
+in a separate, unbootstrapped disposable database.
+
+For an actual two-session check, the optional
+`tests/database/admin_bootstrap_concurrency.test.ps1` script requires Windows
+PowerShell, `psql`, Docker Desktop, the workspace's running Supabase database
+container, and a disposable local database with no Admin profiles or prior
+`initial_admin_bootstrap` audit events. It connects only to
+`127.0.0.1:54322` (or the configured local `[db].port`) and database `postgres`,
+and requires the operator to provide the exact confirmation phrase shown below.
+Before writing fixtures it verifies the workspace `project_id`, the matching
+running `supabase_db_<project_id>` container, its container and image IDs, the
+Supabase PostgreSQL image reference, the configured local port binding, and
+the container's network addresses. It also requires Docker's active context
+to use a local Windows named-pipe endpoint and rejects remote Docker contexts
+and any `DOCKER_HOST` override that points elsewhere. It rechecks the context
+and container identity before each short-lived test or cleanup connection;
+each database connection also checks `inet_server_addr()`. It pins both
+`PGHOST` and `PGHOSTADDR` to loopback and clears libpq service/options
+overrides. These checks reject a direct hosted URL and ordinary forwarded
+connection, but are not cryptographic attestation; a modified or proxying
+local container that presents matching Docker identity and network details
+could evade them. Keep the database URL in the process environment and do not
+print it.
+
+The test uses two bootstrap `psql` sessions plus a controller session. The
+controller first holds a separate two-key advisory lock. The first bootstrap
+session creates its uncommitted profile and audit event, holds the bootstrap
+transaction lock, and then blocks on the controller's gate. The harness
+confirms both locks, starts the second bootstrap session, and joins its
+ungranted `pg_locks` request to the first session's granted row for the exact
+bootstrap lock key. Only then does it release the controller gate, allowing
+the first transaction to commit and the second to be denied. There is no
+fixed-duration sleep used to coordinate the sessions; bounded polling
+deadlines fail the test if a synchronization state is not observed. It then
+verifies the global Admin and bootstrap-audit counts, as well as which
+synthetic user won.
+
+Run it only against a throwaway local database:
+
+```powershell
+$env:GTS_BOOTSTRAP_TEST_DATABASE_URL = '<local disposable PostgreSQL URL>'
+.\supabase\tests\database\admin_bootstrap_concurrency.test.ps1 `
+  -ConfirmDisposableDatabase 'I CONFIRM THIS IS A DISPOSABLE LOCAL DATABASE'
+```
+
+Each synthetic Auth user is inserted inside its own bootstrap session
+transaction. The losing session's expected denial aborts its transaction, so
+its Auth row rolls back. On success, the script intentionally retains the
+first synthetic Auth user, active Admin profile and audit event.
+
+If a handled failure occurs, the `finally` path stops both psql sessions and
+waits until their database backends have disappeared, so open transactions
+roll back before the controller is closed. It then closes the controller and
+verifies that the advisory gate lock is released. Fixture cleanup runs only
+after rollback and controller/lock closure are confirmed. If rollback or
+controller closure cannot be confirmed, it skips fixture cleanup and reports
+manual disposable-database inspection is required. Successful test cleanup
+retains the normal winning fixture, removes generated losing or unprofiled
+fixtures, and preserves unexpected profiles and their audit records for
+operator inspection.
+
+Abrupt termination of PowerShell or the machine can bypass `finally`; the
+controller and database state are not guaranteed in that case. Inspect and
+discard the disposable database after any interruption. Never point the script
+at a data-bearing or hosted database.
+
+This is a local development foundation only. It has been applied and tested
+against the local Supabase stack, but has not been applied to the hosted project
+and is not production-ready. Do not apply it to hosted Supabase or use it for
+production account provisioning without a separate security review and
+explicit approval.
+
+Apply it only through the Supabase migration runner. The migration fails closed
+if migration-owned relations, functions, policies, triggers, constraints or
+indexes already exist; if that guard fires, inspect the local migration history
+and database state instead of manually re-running or removing objects. The
+enquiry backfill itself uses the existing source IDs to avoid duplicate work
+items and initial activity events.
+
+There is no automatic down migration. Before applying the migration to an
+existing database, take a database snapshot or backup and verify that it can be
+restored to a disposable database. Do not attempt rollback by manually dropping
+tables or constraints; recover from the verified pre-migration backup or use a
+reviewed forward migration. A local `migration up` preserves rows but changes
+the schema and backfills work items, so it still requires a recoverable backup.
 
 ## Local configuration
 
@@ -71,14 +264,24 @@ Prerequisites are Node.js, the Supabase CLI through `npx`, and Docker Desktop
    `GTS_ALLOWED_ORIGINS=http://127.0.0.1:8000,http://localhost:8000`.
    Set `TURNSTILE_EXPECTED_HOSTNAME=127.0.0.1` when using that hostname.
 
-3. Apply migrations and run database tests:
+3. Apply pending migrations to the running **local** database, then run the
+   database tests:
 
    ```powershell
+   npx supabase migration up
    npx supabase test db
    ```
 
+   `migration up` applies pending migrations without resetting the local
+   database. Review the pending migration files before running it. Do not add
+   `--linked` or use `db push` for this local workflow; never reset the local
+   database when preserving its existing data.
+
    The database tests verify RLS and permissions, atomic duplicate/conflict
    outcomes, rate-limit accounting, outbox creation and expired-lease reclaim.
+   The staff workflow tests additionally cover assigned-only access, Admin MFA,
+   work-item creation, workflow history, optimistic locking, document
+   constraints and delivery-event idempotency.
 
 4. In one terminal, serve Edge Functions:
 
@@ -114,9 +317,10 @@ Prerequisites are Node.js, the Supabase CLI through `npx`, and Docker Desktop
 7. Run the standalone checks:
 
    ```powershell
-   node --test supabase/functions/_shared/validation.test.mjs supabase/functions/_shared/crypto.test.mjs supabase/functions/_shared/notifications.test.mjs
-   node --test supabase/functions/_shared/turnstile.test.mjs
+   node --test supabase/functions/_shared/validation.test.mjs supabase/functions/_shared/crypto.test.mjs supabase/functions/_shared/notifications.test.mjs supabase/functions/_shared/turnstile.test.mjs supabase/functions/_shared/submit.test.mjs staff-dashboard-logic.test.mjs
    node --check script.js
+   node --check staff-auth.js
+   node --check staff-dashboard.js
    npx deno check supabase/functions/contact-enquiry/index.ts supabase/functions/tender-enquiry/index.ts supabase/functions/dispatch-enquiry-notifications/index.ts
    git diff --check
    ```
@@ -183,6 +387,6 @@ Do not perform these steps until GTS explicitly approves remote deployment:
    hostname/action, notifications and database permissions before accepting
    public enquiries.
 
-The current local database tests have not run because Docker and a local
-Supabase/PostgreSQL service are unavailable in this environment. No migration
-has been applied to any remote project.
+The current local database suite passes 194 assertions against the local
+Supabase/PostgreSQL service. No migration has been applied to any remote
+project.
