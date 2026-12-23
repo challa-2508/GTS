@@ -36,6 +36,21 @@ import {
       : "The service returned an unexpected error.";
   }
 
+  async function getFunctionErrorMessage(error) {
+    const response = error && error.context;
+    if (response && typeof response.clone === "function") {
+      try {
+        const payload = await response.clone().json();
+        if (payload && payload.error && typeof payload.error.message === "string") {
+          return payload.error.message;
+        }
+      } catch {
+        return getErrorMessage(error);
+      }
+    }
+    return getErrorMessage(error);
+  }
+
   function createElement(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -401,11 +416,13 @@ import {
       existing.dataset.inactive = "true";
       select.append(existing);
     }
-    state.staffDirectory.forEach((staff) => {
-      const option = createElement("option", "", formatStaffDirectoryLabel(staff));
-      option.value = staff.user_id;
-      select.append(option);
-    });
+    state.staffDirectory
+      .filter((staff) => staff.role === "staff" && staff.is_active)
+      .forEach((staff) => {
+        const option = createElement("option", "", formatStaffDirectoryLabel(staff));
+        option.value = staff.user_id;
+        select.append(option);
+      });
     select.value = item.assigned_staff_id || "";
     byId("assignment-form").querySelector('button[type="submit"]').disabled =
       state.staffIds.length === 0;
@@ -540,6 +557,55 @@ import {
 
   function bindForms() {
     byId("status-target").addEventListener("change", updateReasonRequirement);
+
+    const inviteForm = byId("invite-staff-form");
+    inviteForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = byId("invite-staff-email").value.trim();
+      setFormBusy(inviteForm, true);
+      setStatus("Sending Staff invitation…", "info");
+      try {
+        const { data, error } = await state.client.functions.invoke("invite-staff", {
+          body: { email },
+        });
+        if (error) throw error;
+        if (!data || data.ok !== true) {
+          throw new Error("The invitation service returned an incomplete response.");
+        }
+        inviteForm.reset();
+        try {
+          await loadStaffDirectory();
+        } catch (error) {
+          setStatus(
+            `Invitation sent to ${email}, but the Staff list could not be refreshed: ${getErrorMessage(error)}`,
+            "error",
+          );
+          return;
+        }
+        setStatus(`Staff invitation sent to ${email}.`, "success");
+      } catch (error) {
+        setStatus(`Staff invitation failed: ${await getFunctionErrorMessage(error)}`, "error");
+      } finally {
+        setFormBusy(inviteForm, false);
+      }
+    });
+
+    const directoryBody = byId("staff-directory-body");
+    directoryBody.addEventListener("click", (event) => {
+      const target = event.target;
+      const button = target instanceof Element ? target.closest("[data-save-staff]") : null;
+      if (button instanceof HTMLButtonElement) {
+        saveStaffAccess(button);
+      }
+    });
+    directoryBody.addEventListener("change", (event) => {
+      const target = event.target;
+      if (target instanceof HTMLInputElement && target.type === "checkbox") {
+        const label = target.closest("label");
+        const text = label && label.querySelector("span");
+        if (text) text.textContent = target.checked ? "Active" : "Inactive";
+      }
+    });
 
     byId("assignment-form").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -722,23 +788,154 @@ import {
         return false;
       }
 
-      const { data: staff, error: staffError } = await state.client
-        .rpc("list_gts_staff_directory");
-      if (staffError) throw staffError;
-      if (!Array.isArray(staff)) throw new Error("The Staff directory response was incomplete.");
-      state.staffDirectory = staff
-        .filter((entry) => entry.role === "staff" && entry.is_active === true)
-        .sort((left, right) => formatStaffDirectoryLabel(left).localeCompare(formatStaffDirectoryLabel(right)));
-      state.staffIds = state.staffDirectory.map((entry) => entry.user_id);
+      byId("staff-management-panel").hidden = false;
+      await loadStaffDirectory();
     }
 
     byId("account-name").textContent = state.user.email || "Signed-in account";
     byId("account-role").textContent =
       `Access level: ${state.role === "admin" ? "Admin · MFA verified" : "Staff"}`;
     byId("dashboard-intro").textContent = state.role === "admin"
-      ? "Review all enquiries, assign active Staff, and coordinate follow-up."
+      ? "Review enquiries, manage Staff access, assign work, and coordinate follow-up."
       : "Review enquiries assigned to you and keep their workflow up to date.";
     return true;
+  }
+
+  async function loadStaffDirectory() {
+    const { data, error } = await state.client.rpc("list_gts_staff_directory");
+    if (error) throw error;
+    if (!Array.isArray(data) || data.some((entry) =>
+      !entry || typeof entry.user_id !== "string"
+      || !["admin", "staff"].includes(entry.role)
+      || typeof entry.is_active !== "boolean")) {
+      throw new Error("The Staff directory response was incomplete.");
+    }
+
+    state.staffDirectory = data
+      .slice()
+      .sort((left, right) => formatStaffDirectoryLabel(left).localeCompare(formatStaffDirectoryLabel(right)));
+    state.staffIds = state.staffDirectory
+      .filter((entry) => entry.role === "staff" && entry.is_active)
+      .map((entry) => entry.user_id);
+    renderStaffDirectory();
+    const selectedItem = state.items.find((item) => item.id === state.selectedId);
+    if (selectedItem) {
+      populateAssignment(selectedItem);
+      updateActionAvailability();
+    }
+  }
+
+  function renderStaffDirectory() {
+    const body = byId("staff-directory-body");
+    body.replaceChildren();
+    if (state.staffDirectory.length === 0) {
+      const row = createElement("tr", "");
+      const cell = createElement("td", "staff-empty-row", "No Staff accounts yet.");
+      cell.colSpan = 4;
+      row.append(cell);
+      body.append(row);
+      return;
+    }
+
+    state.staffDirectory.forEach((staff) => {
+      const row = createElement("tr", "");
+      row.dataset.userId = staff.user_id;
+      const label = formatStaffDirectoryLabel(staff);
+      const account = createElement("td", "staff-account-label", label);
+      const roleCell = createElement("td", "");
+      const role = createElement("select", "staff-role-select");
+      role.setAttribute("aria-label", `Role for ${label}`);
+      [
+        ["staff", "Staff"],
+        ["admin", "Admin"],
+      ].forEach(([value, name]) => {
+        const option = createElement("option", "", name);
+        option.value = value;
+        role.append(option);
+      });
+      role.value = staff.role;
+      roleCell.append(role);
+
+      const accessCell = createElement("td", "");
+      const accessLabel = createElement("label", "staff-access-toggle");
+      const active = createElement("input", "");
+      active.type = "checkbox";
+      active.checked = staff.is_active;
+      active.setAttribute("aria-label", `Active access for ${label}`);
+      accessLabel.append(active, createElement("span", "", staff.is_active ? "Active" : "Inactive"));
+      accessCell.append(accessLabel);
+
+      const actionCell = createElement("td", "");
+      const save = createElement("button", "staff-row-save", "Save changes");
+      save.type = "button";
+      save.dataset.saveStaff = "true";
+      const isSelf = staff.user_id === state.user.id;
+      if (isSelf) {
+        role.disabled = true;
+        active.disabled = true;
+        save.disabled = true;
+        save.title = "You cannot change your own Admin access.";
+      }
+      actionCell.append(save);
+      row.append(account, roleCell, accessCell, actionCell);
+      body.append(row);
+    });
+  }
+
+  async function saveStaffAccess(button) {
+    const row = button.closest("tr");
+    const staff = row && state.staffDirectory.find(
+      (entry) => entry.user_id === row.dataset.userId,
+    );
+    if (!staff || staff.user_id === state.user.id) {
+      setStatus("You cannot change your own Admin access.", "error");
+      return;
+    }
+
+    const role = row.querySelector(".staff-role-select").value;
+    const isActive = row.querySelector('input[type="checkbox"]').checked;
+    if (!["admin", "staff"].includes(role)) {
+      setStatus("Choose a valid Staff role.", "error");
+      return;
+    }
+    if (role === staff.role && isActive === staff.is_active) {
+      setStatus("There are no Staff access changes to save.", "info");
+      return;
+    }
+    if (role === "admin" && staff.role !== "admin"
+      && !window.confirm(`Promote ${formatStaffDirectoryLabel(staff)} to Admin? Admin access requires MFA.`)) {
+      return;
+    }
+    if (!isActive && staff.is_active
+      && !window.confirm(`Deactivate ${formatStaffDirectoryLabel(staff)}? They will lose GTS staff access.`)) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Saving…";
+    try {
+      const { error } = await state.client.rpc("manage_gts_staff_profile", {
+        p_user_id: staff.user_id,
+        p_role: role,
+        p_is_active: isActive,
+      });
+      if (error) throw error;
+      try {
+        await loadStaffDirectory();
+      } catch (error) {
+        setStatus(
+          `Access was updated for ${formatStaffDirectoryLabel(staff)}, but the Staff list could not be refreshed: ${getErrorMessage(error)}`,
+          "error",
+        );
+        return;
+      }
+      setStatus(`Access updated for ${formatStaffDirectoryLabel(staff)}.`, "success");
+    } catch (error) {
+      setStatus(`Staff access could not be updated: ${getErrorMessage(error)}`, "error");
+      renderStaffDirectory();
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
   }
 
   async function signOut() {

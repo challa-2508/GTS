@@ -6,6 +6,8 @@
   const config = window.GTS_BACKEND_CONFIG;
   let authClient = null;
   let activeFactorId = "";
+  let invitationMode = new URLSearchParams(window.location.hash.slice(1)).get("type") === "invite"
+    || new URLSearchParams(window.location.search).get("type") === "invite";
   let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery"
     || new URLSearchParams(window.location.search).get("type") === "recovery";
 
@@ -145,6 +147,13 @@
       return;
     }
 
+    if (invitationMode && profile.role === "staff") {
+      document.getElementById("password-heading").textContent = "Set your Staff password";
+      showPanel("password-panel");
+      setStatus("Set a password for your invited GTS Staff account.", "info");
+      return;
+    }
+
     const { data: factorData, error: factorError } = await authClient.auth.mfa.listFactors();
     if (factorError) {
       await rejectStaffSession(`Multi-factor settings could not be loaded: ${getErrorMessage(factorError)}`);
@@ -275,6 +284,9 @@
         setStatus(`The password could not be updated: ${getErrorMessage(error)}`, "error");
         return;
       }
+      invitationMode = false;
+      recoveryMode = false;
+      window.history.replaceState(null, "", window.location.pathname);
       const { error: signOutError } = await localSignOut();
       showPanel("login-panel");
       setStatus(

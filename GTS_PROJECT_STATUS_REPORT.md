@@ -64,6 +64,7 @@ Dashboard capabilities:
 - Staff view of assigned enquiries
 - Admin view and assignment controls
 - Admin assignment using a directory of active Staff names and email addresses
+- Staff invitations, role changes, and account activation controls for Admins
 - Admin priority controls
 - Permitted status transitions
 - Internal notes
@@ -100,7 +101,7 @@ The migration is intentionally local-development-only until separately reviewed 
 
 ### Dashboard and Node validation
 
-- All 20 Node tests passed.
+- All 26 Node tests passed, including Staff invitation authorization and cleanup cases.
 - JavaScript syntax checks passed.
 - HTML element/ID checks passed.
 - `git diff --check` passed.
@@ -151,8 +152,8 @@ Uploads must remain disabled until private storage, authorization and malware sc
 The following items remain before production rollout:
 
 - Signed-in browser testing with approved real Staff/Admin accounts
-- Staff account and profile management UI
 - Optional initial-Admin concurrency test execution
+- Hosted Staff invitation Edge Function deployment and Auth email configuration
 - Hosted Supabase migration review and deployment
 - Hosted Auth production configuration
 - Hosted email recovery/provider configuration
@@ -192,6 +193,7 @@ Do not enable hosted migration, production account provisioning or uploads befor
 - `staff-dashboard-logic.test.mjs`
 - `supabase/migrations/20261223100000_add_staff_directory.sql`
 - `supabase/migrations/20261223101000_fix_staff_directory_rpc.sql`
+- `supabase/functions/invite-staff/index.ts`
 - `.github/workflows/deploy-pages.yml`
 - `supabase/migrations/20261216174500_add_staff_workflow_foundation.sql`
 - `supabase/migrations/20261216204100_grant_auth_helper_permissions_to_gts_rpc_owner.sql`

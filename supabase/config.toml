@@ -14,6 +14,9 @@ verify_jwt = false
 [functions.dispatch-enquiry-notifications]
 verify_jwt = false
 
+[functions.invite-staff]
+verify_jwt = true
+
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:8000"

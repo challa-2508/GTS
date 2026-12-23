@@ -48,17 +48,23 @@ records.
 enrollment and verification for existing active staff profiles.
 `staff-dashboard.html` provides authorized enquiry review, workflow status
 changes, internal notes, follow-ups, activity history, and Admin assignment
-and priority controls. Public signup, account invitations and staff-profile
-management UI are not included. Accounts must be created through a trusted
-operator process. The pages use only the public Supabase publishable key from
+and priority controls. Admins can invite users as Staff, change a profile's
+Staff/Admin role, and deactivate or reactivate access. The invitation Edge
+Function requires an authenticated active Admin with `aal2`; it creates Auth
+users server-side and uses the existing audited profile-management RPC.
+Invitations always create Staff profiles; promoting an account to Admin is a
+separate MFA-protected action. Public signup remains disabled.
+
+The pages use only the public Supabase publishable key from
 `backend-config.js`; never put a service-role key in browser code. Database row
 level security and the `aal2` checks remain the authorization boundary; hiding
-a page in the browser is not access control.
+a page in the browser is not access control. The invitation redirect must be
+allowed in Supabase Auth and match `GTS_STAFF_INVITE_REDIRECT_URL`.
 
 Password recovery returns through `auth-callback.html`. The local Supabase
 configuration allowlists its local callback URL. Before enabling recovery on
 the hosted project, add
-`https://challa-2508.github.io/GTS/auth-callback.html` to the hosted Auth
+`https://groundtosuperstructure.com/auth-callback.html` to the hosted Auth
 redirect allowlist and configure a trusted email delivery provider. Production
 Auth settings have not been changed.
 
@@ -208,7 +214,8 @@ the Supabase project URL, publishable/anon key and Turnstile site key. Use
 `backend-config.example.js` as its starting point. Never put the service-role
 key, Resend key, Turnstile secret, HMAC keys or worker secret in that file.
 When using `supabase functions serve`, the CLI supplies the reserved
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` values from the local stack.
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` values from
+the local stack.
 Do not add them to `supabase/functions/.env`; the CLI skips variables beginning
 with `SUPABASE_`.
 
@@ -217,8 +224,10 @@ Local Edge Function variables:
 | Variable | Use |
 | --- | --- |
 | `SUPABASE_URL` | Local Supabase project URL |
+| `SUPABASE_ANON_KEY` | Runtime-provided public key for authenticated, user-scoped RPC checks |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only access to the approved RPCs |
 | `GTS_ALLOWED_ORIGINS` | Exact comma-separated browser origins |
+| `GTS_STAFF_INVITE_REDIRECT_URL` | Exact allowed `auth-callback.html` URL for Staff invitation emails |
 | `TURNSTILE_SECRET_KEY` | Server-only Turnstile verification secret |
 | `TURNSTILE_EXPECTED_HOSTNAME` | Exact hostname expected in Turnstile results |
 | `TURNSTILE_TEST_MODE` | Optional local-only test compatibility; must be `true` only with Cloudflare's published dummy secret, `example.com`, and local Supabase/origins |
@@ -317,11 +326,11 @@ Prerequisites are Node.js, the Supabase CLI through `npx`, and Docker Desktop
 7. Run the standalone checks:
 
    ```powershell
-   node --test supabase/functions/_shared/validation.test.mjs supabase/functions/_shared/crypto.test.mjs supabase/functions/_shared/notifications.test.mjs supabase/functions/_shared/turnstile.test.mjs supabase/functions/_shared/submit.test.mjs staff-dashboard-logic.test.mjs
+   node --test supabase/functions/_shared/validation.test.mjs supabase/functions/_shared/crypto.test.mjs supabase/functions/_shared/notifications.test.mjs supabase/functions/_shared/turnstile.test.mjs supabase/functions/_shared/submit.test.mjs supabase/functions/_shared/staff-invitations.test.mjs staff-dashboard-logic.test.mjs
    node --check script.js
    node --check staff-auth.js
    node --check staff-dashboard.js
-   npx deno check supabase/functions/contact-enquiry/index.ts supabase/functions/tender-enquiry/index.ts supabase/functions/dispatch-enquiry-notifications/index.ts
+   npx deno check supabase/functions/contact-enquiry/index.ts supabase/functions/tender-enquiry/index.ts supabase/functions/dispatch-enquiry-notifications/index.ts supabase/functions/invite-staff/index.ts
    git diff --check
    ```
 

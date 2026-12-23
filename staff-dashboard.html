@@ -45,6 +45,39 @@
 
       <p class="dashboard-status" id="dashboard-status" role="status" aria-live="polite"></p>
 
+      <section class="dashboard-detail-panel staff-management-panel" id="staff-management-panel"
+        hidden aria-labelledby="staff-management-heading">
+        <div class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">ADMINISTRATION</p>
+            <h2 id="staff-management-heading">Staff accounts</h2>
+          </div>
+        </div>
+        <p class="dashboard-footnote">Invite people as Staff. They receive an email to set their own password. Admin access requires MFA.</p>
+        <form class="dashboard-form staff-invite-form" id="invite-staff-form">
+          <label class="dashboard-field" for="invite-staff-email">
+            <span>Staff email address</span>
+            <input id="invite-staff-email" name="email" type="email" maxlength="254"
+              autocomplete="email" required>
+          </label>
+          <button class="auth-button auth-button-primary" type="submit">Send Staff invitation</button>
+        </form>
+        <div class="staff-directory-scroll">
+          <table class="staff-directory-table">
+            <thead>
+              <tr>
+                <th scope="col">Account</th>
+                <th scope="col">Role</th>
+                <th scope="col">Access</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staff-directory-body"></tbody>
+          </table>
+        </div>
+        <p class="dashboard-footnote">You cannot change your own Admin access from this page. Access changes are recorded in the Admin audit log.</p>
+      </section>
+
       <div class="dashboard-layout">
         <section class="dashboard-list-panel" aria-labelledby="enquiries-heading">
           <div class="dashboard-panel-heading">

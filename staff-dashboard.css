@@ -37,6 +37,22 @@
 }
 .dashboard-list-panel { padding: 20px; }
 .dashboard-detail-panel { padding: clamp(18px, 3vw, 32px); }
+.staff-management-panel { margin-bottom: 18px; }
+.staff-invite-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-top: 16px; }
+.staff-invite-form .auth-button { min-height: 42px; }
+.staff-directory-scroll { overflow-x: auto; margin-top: 22px; }
+.staff-directory-table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+.staff-directory-table th, .staff-directory-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.staff-directory-table th { color: var(--auth-muted); font-size: 11px; font-weight: 600; }
+.staff-directory-table td { font-size: 13px; }
+.staff-directory-table select { min-height: 36px; padding: 6px 9px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 4px; background: #10100f; color: var(--auth-text); }
+.staff-directory-table select:focus-visible, .staff-directory-table button:focus-visible, .staff-directory-table input:focus-visible { outline: 2px solid var(--auth-gold); outline-offset: 3px; }
+.staff-directory-table input[type="checkbox"] { accent-color: var(--auth-gold); }
+.staff-account-label { overflow-wrap: anywhere; }
+.staff-access-toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--auth-muted); }
+.staff-row-save { padding: 6px 10px; border: 1px solid var(--auth-line); border-radius: 4px; background: transparent; color: var(--auth-gold); cursor: pointer; font-size: 11px; }
+.staff-row-save:disabled, .staff-directory-table select:disabled, .staff-directory-table input:disabled { cursor: default; opacity: .6; }
+.staff-empty-row { color: var(--auth-muted); text-align: center; }
 .dashboard-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .dashboard-panel-heading h2 { margin: 0; font-size: 21px; }
 .dashboard-panel-heading p { margin: 2px 0 0; font-size: 12px; }
@@ -119,6 +135,7 @@
   .dashboard-main { padding-top: 24px; }
   .dashboard-list-panel { padding: 16px; }
   .dashboard-detail-panel { padding: 18px 16px; }
+  .staff-invite-form { grid-template-columns: minmax(0, 1fr); }
   .enquiry-fields { grid-template-columns: 1fr; gap: 3px; }
   .enquiry-fields dd { margin-bottom: 9px; }
 }
